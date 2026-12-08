@@ -19,7 +19,7 @@
     };
 
   fileSystems."/boot" =
-    { device = "/dev/disk/by-uuid/BE12-2084";
+    { device = "/dev/disk/by-uuid/9978-1FB3";
       fsType = "vfat";
       options = [ "fmask=0077" "dmask=0077" ];
     };

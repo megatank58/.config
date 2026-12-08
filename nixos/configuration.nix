@@ -15,6 +15,7 @@
   boot.loader.efi.canTouchEfiVariables = true;
 
   networking.hostName = "nixos"; # Define your hostname.
+  networking.nameservers = ["1.1.1.1"];
   # networking.wireless.enable = true;  # Enables wireless support via wpa_supplicant.
 
   # Configure network proxy if necessary
@@ -24,9 +25,36 @@
   # Enable networking
   networking.networkmanager.enable = true;
   
-  hardware.graphics.enable = true;
+  hardware.graphics = {
+    enable = true;
+    extraPackages = with pkgs; [
+      intel-media-driver
+      vpl-gpu-rt
+    ];
+  };
   services.xserver.videoDrivers = ["nvidia"];
   hardware.nvidia.open = true;
+  programs.nix-ld.enable = true;
+  programs.nix-ld.libraries = with pkgs; [
+    dbus
+    fontconfig
+    freetype
+    gdk-pixbuf
+    glib
+    gst_all_1.gst-plugins-base
+    gst_all_1.gstreamer
+    gtk3
+    libGL
+    libusb1
+    libxcb
+    libxkbcommon
+    wayland
+    xorg.libX11
+    xorg.libXcursor
+    xorg.libXi
+    xorg.libXrandr
+  ];
+  environment.localBinInPath = true;
 
   # Set your time zone.
   time.timeZone = "Asia/Kolkata";
@@ -56,19 +84,40 @@
   users.users."megatank58" = {
     isNormalUser = true;
     description = "megatank58";
-    extraGroups = [ "networkmanager" "wheel" ];
+    extraGroups = [ "networkmanager" "wheel" "dialout" "vboxusers"];
     packages = with pkgs; [];
   };
   users.defaultUserShell = pkgs.nushell;
+  virtualisation.virtualbox.host.enable = true;
+  users.extraGroups.vboxusers.members = [ "user-with-access-to-virtualbox" ];
 
   # Allow unfree packages
   nixpkgs.config.allowUnfree = true;
 
   nix.settings.experimental-features = ["nix-command" "flakes"];
+  nixpkgs.config.packageOverrides = pkgs: {
+    python315 = pkgs.python315.override {
+      packageOverrides = self: super: {
+        mypy = super.mypy.overridePythonAttrs (oldAttrs: {
+          doCheck = false;
+        });
+        charset-normalizer = super.charset-normalizer.overridePythonAttrs (oldAttrs: {
+          doCheck = false;
+        });
+      };
+    };
+  };
 
   # List packages installed in system profile. To search, run:
   # $ nix search wget
-  environment.systemPackages = with pkgs; [ helix ];
+  environment.systemPackages = with pkgs; [
+    helix
+    cloudflare-warp
+    (python315.withPackages (ps: with ps; [
+      requests
+      pip
+    ]))
+   ];
 
   fonts.packages = with pkgs; [
     nerd-fonts.fira-code
@@ -76,14 +125,36 @@
 
   services.gnome.gnome-keyring.enable = true;
   services.blueman.enable = true;
+  services.cloudflare-warp = {
+      enable = true;
+  };
   security.polkit.enable = true;
+  services.pipewire = {
+    enable = true;
+    alsa.enable = true;
+    alsa.support32Bit = true;
+    pulse.enable = true;
+    jack.enable = true;
+    socketActivation = true; 
+  };
   programs._1password.enable = true;
   programs._1password-gui = {
     enable = true;
     polkitPolicyOwners = [ "megatank58" ]; # Allows your user to unlock via Polkit
   };
+  programs.tmux = {
+    enable = true;
+    extraConfig = ''
+      ...
+      set -g status-right '#[fg=black,bg=color15] #{cpu_percentage}  %H:%M '
+      run-shell ${pkgs.tmuxPlugins.cpu}/share/tmux-plugins/cpu/cpu.tmux
+    '';
+  };
   environment.variables.EDITOR = "hx";
 
+  services.udev.extraRules = ''
+    SUBSYSTEM=="usb", ATTR{idVendor}=="048d", ATTR{idProduct}=="c993", MODE="0666"
+  '';
   services.tailscale.enable = true;
   networking.nftables.enable = true;
   networking.firewall = {
@@ -92,6 +163,7 @@
     trustedInterfaces = [ config.services.tailscale.interfaceName ];
     # Allow the Tailscale UDP port through the firewall
     allowedUDPPorts = [ config.services.tailscale.port ];
+    checkReversePath = "loose";
   };
 
   # 2. Force tailscaled to use nftables (Critical for clean nftables-only systems)
@@ -99,6 +171,10 @@
   systemd.services.tailscaled.serviceConfig.Environment = [ 
     "TS_DEBUG_FIREWALL_MODE=nftables" 
   ];
+  services.resolved.enable = true;
+  networking.firewall.extraInputRules = ''
+    iifname "lo" accept
+  '';
 
   # 3. Optimization: Prevent systemd from waiting for network online 
   # (Optional but recommended for faster boot with VPNs)
@@ -113,7 +189,11 @@
       Experimental = true;
     };
   };
-  hardware.pulseaudio.enable = true;
+
+  environment.sessionVariables = {
+    LIBVA_DRIVER_NAME = "iHD";
+  };
+  
   # Some programs need SUID wrappers, can be configured further or are
   # started in user sessions.
   # programs.mtr.enable = true;

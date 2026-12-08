@@ -20,21 +20,23 @@
     _1password-gui
     acpi
     alacritty
+    arduino-cli
+    arduino-ide
+    bluetui
     brightnessctl
-    cloudflare-warp
     fastfetch
     feishin
     grim
     htop
-    inputs.swayalt.packages.${stdenv.hostPlatform.system}.default
+    inputs.swayalt.packages.${pkgs.stdenv.hostPlatform.system}.default
     inputs.zen-browser.packages.${stdenv.hostPlatform.system}.default
     jq
     lm_sensors
     nnn
-    overskride
-    radicle-node
+    qbittorrent
     serpl
     swayfx
+    unzip
     waybar
     wl-clipboard
     wlogout
@@ -69,9 +71,7 @@
     bindsym $mod+d exec $menu
     bindsym $mod+z exec $browser
 
-    floating_modifier $mod normal
-
-    bindsym $mod+Shift+c reload
+    bindsym $mod+Shift+r reload
     bindsym $mod+Shift+e exec swaynag -t warning -m 'You pressed the exit shortcut. Do you really want to exit sway? This will end your Wayland session.' -B 'Yes, exit sway' 'swaymsg exit'
     bindsym $mod+$left focus left
     bindsym $mod+$down focus down
@@ -117,22 +117,32 @@
     bindsym $mod+e layout toggle split
 
     bindsym $mod+f fullscreen
-    bindsym $mod+Shift+space floating toggle
-    bindsym $mod+space focus mode_toggle
     bindsym $mod+a focus parent
     bindsym $mod+Shift+minus move scratchpad
     bindsym $mod+minus scratchpad show
 
     bindsym $mod+r mode "resize"
 
-    bindsym --locked XF86AudioMute exec pactl set-sink-mute \@DEFAULT_SINK@ toggle
-    bindsym --locked XF86AudioLowerVolume exec pactl set-sink-volume \@DEFAULT_SINK@ -5%
-    bindsym --locked XF86AudioRaiseVolume exec pactl set-sink-volume \@DEFAULT_SINK@ +5%
-    bindsym --locked XF86AudioMicMute exec pactl set-source-mute \@DEFAULT_SOURCE@ toggle
+    mode "resize" {
+    bindsym $left  resize shrink width 10px
+    bindsym $down  resize grow height 10px
+    bindsym $up    resize shrink height 10px
+    bindsym $right resize grow width 10px
+
+    bindsym Return mode "default"
+    bindsym Escape mode "default"
+}
+
+    bindsym --locked XF86AudioMute exec wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle
+    bindsym --locked XF86AudioLowerVolume exec wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-
+    bindsym --locked XF86AudioRaiseVolume exec wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+
+    bindsym --locked XF86AudioMicMute exec wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle
     bindsym --locked XF86MonBrightnessDown exec brightnessctl set 5%-
     bindsym --locked XF86MonBrightnessUp exec brightnessctl set 5%+
 
     bindsym $mod+Print exec grim - | wl-copy
+    bindsym $mod+space exec legion-kb-rgb set --effect SmoothWave
+    bindsym $mod+Shift+space exec pkill legion-kb-rgb && legion-kb-rgb list
 
     set $opacity 0.95
     blur enable
@@ -150,6 +160,11 @@
     bar {
         swaybar_command waybar
     }
+
+    exec python3 ~/wifi.py
+    exec legion-kb-rgb set --effect SmoothWave
+    exec dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP=sway
+    exec swayalt
 
     include /etc/sway/config.d/*
   '';
@@ -248,7 +263,7 @@
           },
           // Relevant for laptops
           "battery": {
-            "bat": "BAT0",
+            "bat": "BAT1",
             "adapter": "ACAD",
             "full-at": 98,
             "low-threshold": 10,
@@ -277,7 +292,7 @@
             "tooltip": false
           },
           "network": {
-            "interface": "wlp13s0",
+            "interface": "wlp8s0",
             "format-wifi": " ",
             "format-disconnected": "<span foreground='#f38ba8'>󰖪</span>",
             "tooltip": false,
@@ -423,6 +438,11 @@
           51410502+megatank58@users.noreply.github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILCjnnPX9qJtdlMIL6olkBDDbYSQWmzKqiYeAZHHqETA
         '';
     };
+    ".config/zathura/zathurarc" = {
+      text = ''
+          set selection-clipboard clipboard
+        '';
+    };
   };
 
   home.sessionVariables = {
@@ -499,6 +519,9 @@
     enable = true;
     extraConfig = ''
       use ${jjCompletions} *
+      use std/util "path add"
+
+      path add "~/.local/bin"
       $env.EDITOR = "hx"
       source ~/.zoxide.nu
       $env.config.show_banner = false

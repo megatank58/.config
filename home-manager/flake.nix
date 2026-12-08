@@ -9,7 +9,10 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     zen-browser.url = "github:youwen5/zen-browser-flake";
-    swayalt.url = "github:nytelife26/swayalt-rs";
+    swayalt = {
+      url = "github:nytelife26/swayalt-rs";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =

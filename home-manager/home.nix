@@ -191,6 +191,12 @@
       default_dim_inactive 0.12
       dim_inactive_colors.unfocused #1a171dFF
 
+      set $opacity 0.92
+      for_window [app_id=".*"] opacity $opacity
+      for_window [class=".*"] opacity $opacity
+
+      for_window [app_id="(?i)alacritty"] opacity 1.0
+
       layer_effects "waybar" {
         blur enable;
         blur_ignore_transparent enable;
